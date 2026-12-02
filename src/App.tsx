@@ -27,6 +27,7 @@ interface UpgradeDef {
   gx?: number;
   gy?: number;
   color?: string;
+  accent?: string;
 }
 
 interface ReportData {
@@ -66,6 +67,13 @@ interface GameState {
   dev: DevState;
 }
 
+interface TapPop {
+  id: number;
+  x: number;
+  y: number;
+  born: number;
+}
+
 const FLAVORS: FlavorDef[] = [
   { id: 'morango', name: 'Morango Cremoso', bestFmt: 'creme' },
   { id: 'cafe', name: 'Café Gelado', bestFmt: 'drink' },
@@ -103,17 +111,17 @@ const SLIDER_LABELS = [
 const CRITICS = ['Paladar Urbano', 'Doce & Café', 'Crítica Express', 'Clube Gourmet'];
 
 const UPGRADES: UpgradeDef[] = [
-  { id: 'desk', name: 'Bancada & Terminal', icon: '💻', stars: '★☆☆', eff: 'Velocidade +18%', base: 120, rate: 1.35, max: 3, kind: 'shop', gx: 1.6, gy: 1.7, color: '#b8b2a6' },
-  { id: 'shelf', name: 'Estante de Insumos', icon: '🗄️', stars: '★★☆', eff: 'Limite Ideias +15', base: 340, rate: 1.4, max: 3, kind: 'shop', gx: 3.1, gy: 1.2, color: '#8c7a65' },
-  { id: 'coffee', name: 'Máquina Profissional', icon: '☕', stars: '★★☆', eff: 'Nota +0.45 & Precisão', base: 750, rate: 1.45, max: 3, kind: 'shop', gx: 3.3, gy: 2.6, color: '#5b79c6' },
-  { id: 'poster', name: 'Vitrine & Balcão', icon: '✨', stars: '★★★', eff: 'Renda Contínua +$22/s', base: 1400, rate: 1.5, max: 3, kind: 'shop', gx: 1.1, gy: 2.9, color: '#f59e0b' },
+  { id: 'desk', name: 'Bancada & Terminal', icon: '💻', stars: '★☆☆', eff: 'Velocidade +18%', base: 140, rate: 1.4, max: 3, kind: 'shop', gx: 1.6, gy: 1.5, color: '#94a3b8', accent: '#38bdf8' },
+  { id: 'shelf', name: 'Estante de Insumos', icon: '🗄️', stars: '★★☆', eff: 'Limite Ideias +15', base: 360, rate: 1.45, max: 3, kind: 'shop', gx: 3.1, gy: 1.0, color: '#a16207', accent: '#fde047' },
+  { id: 'coffee', name: 'Máquina Profissional', icon: '☕', stars: '★★☆', eff: 'Nota +0.45 & Precisão', base: 780, rate: 1.5, max: 3, kind: 'shop', gx: 3.3, gy: 2.6, color: '#3b82f6', accent: '#bfdbfe' },
+  { id: 'poster', name: 'Vitrine & Balcão', icon: '✨', stars: '★★★', eff: 'Renda Contínua +$3/s', base: 1450, rate: 1.55, max: 3, kind: 'shop', gx: 1.1, gy: 2.9, color: '#f59e0b', accent: '#fef08a' },
   { id: 'r_cacau', name: 'Pesquisa: Chocolate Belga', icon: '🍫', stars: '★★★', eff: 'Novo Sabor', base: 20, rate: 1, max: 1, kind: 'res' },
   { id: 'r_limao', name: 'Pesquisa: Limão Siciliano', icon: '🍋', stars: '★★☆', eff: 'Novo Sabor', base: 35, rate: 1, max: 1, kind: 'res' },
   { id: 'r_matcha', name: 'Pesquisa: Matchá Especial', icon: '🍵', stars: '★★★', eff: 'Novo Sabor', base: 55, rate: 1, max: 1, kind: 'res' },
   { id: 'r_combo', name: 'Pesquisa: Box Especial', icon: '🎁', stars: '★★★', eff: 'Novo Formato (1.85x)', base: 70, rate: 1, max: 1, kind: 'res' }
 ];
 
-const SAVE_KEY = 'studio_tycoon_v1_0_save';
+const SAVE_KEY = 'studio_tycoon_v1_1_save';
 let memoryFallbackSave = '';
 
 function createInitialState(): GameState {
@@ -124,14 +132,14 @@ function createInitialState(): GameState {
   levels.desk = 1;
 
   return {
-    money: 500,
+    money: 120,
     gems: 0,
-    ideas: 12,
+    ideas: 10,
     ideaCap: 30,
-    fans: 12,
+    fans: 5,
     upgradesBought: 0,
     taskTarget: 2,
-    taskReward: 450,
+    taskReward: 180,
     levels,
     lastCombo: '',
     lastReport: null,
@@ -184,11 +192,13 @@ export default function App() {
   const [activeSlot, setActiveSlot] = useState<0 | 1 | 2>(2);
   const [modalType, setModalType] = useState<'report' | 'config' | null>(null);
   const [prodName, setProdName] = useState('');
+  const [tapPops, setTapPops] = useState<TapPop[]>([]);
 
   const gameRef = useRef(game);
   gameRef.current = game;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tapIdRef = useRef(1);
 
   const persist = (next: GameState) => {
     const serialized = JSON.stringify(next);
@@ -204,8 +214,8 @@ export default function App() {
     persist(game);
   }, [game]);
 
-  const prodCost = 80 + game.upgradesBought * 30;
-  const passivePerSec = (game.levels.poster || 0) * 22 + game.fans * 0.75;
+  const prodCost = 65 + game.upgradesBought * 25;
+  const passivePerSec = (game.levels.poster || 0) * 3 + game.fans * 0.12;
   const isCreateMode = activeRail === 'create' || activeSlot === 2;
 
   const finalizeProduction = (prev: GameState): GameState => {
@@ -226,9 +236,9 @@ export default function App() {
     });
     const avg = Number((notes.reduce((a, b) => a + b, 0) / notes.length).toFixed(1));
 
-    const rev = Math.round((150 + prev.fans * 9) * (avg / 5) * formatObj.mult * (isGreat ? 1.35 : 1));
-    const fansGain = Math.max(2, Math.round((avg - 3.8) * 7));
-    const ideasGain = Math.max(4, Math.round(avg * 2));
+    const rev = Math.round((55 + prev.fans * 2.2) * (avg / 5) * formatObj.mult * (isGreat ? 1.25 : 1));
+    const fansGain = Math.max(1, Math.round((avg - 4.0) * 4));
+    const ideasGain = Math.max(3, Math.round(avg * 1.5));
 
     const report: ReportData = {
       name: prev.dev.name || `${flavorObj.name.split(' ')[0]} ${formatObj.name.split(' ')[0]}`,
@@ -272,7 +282,7 @@ export default function App() {
       const dt = Math.min(0.25, ((now - lastTime) / 1000) * cur.speed);
       lastTime = now;
 
-      const pInc = ((cur.levels.poster || 0) * 22 + cur.fans * 0.75) * dt;
+      const pInc = ((cur.levels.poster || 0) * 3 + cur.fans * 0.12) * dt;
       let nextProg = cur.dev.prog;
       let shouldFinish = false;
 
@@ -302,6 +312,8 @@ export default function App() {
         });
       }
 
+      setTapPops((prev) => (prev.length ? prev.filter((p) => now - p.born < 650) : prev));
+
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
@@ -312,15 +324,19 @@ export default function App() {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.fillStyle = '#f6e7c8';
+
+          const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+          bgGrad.addColorStop(0, '#f9edd4');
+          bgGrad.addColorStop(1, '#ebd4a8');
+          ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-          const ox = canvas.width * 0.44;
+          const ox = canvas.width * 0.46;
           const oy = canvas.height * 0.34;
-          const tw = Math.min(80, canvas.width * 0.11);
+          const tw = Math.min(82, canvas.width * 0.115);
           const th = tw * 0.5;
-          const wallH = 88;
-          const n = 4.2;
+          const wallH = 92;
+          const gridSize = 4;
 
           const toIso = (gx: number, gy: number, z = 0) => ({
             x: ox + (gx - gy) * (tw * 0.5),
@@ -328,11 +344,12 @@ export default function App() {
           });
 
           const p0 = toIso(0, 0);
-          const p1 = toIso(n, 0);
-          const p2 = toIso(n, n);
-          const p3 = toIso(0, n);
+          const p1 = toIso(gridSize, 0);
+          const p2 = toIso(gridSize, gridSize);
+          const p3 = toIso(0, gridSize);
 
-          ctx.fillStyle = '#e5cfa8';
+          // Parede esquerda
+          ctx.fillStyle = '#e2c598';
           ctx.beginPath();
           ctx.moveTo(p3.x, p3.y);
           ctx.lineTo(p0.x, p0.y);
@@ -340,11 +357,12 @@ export default function App() {
           ctx.lineTo(p3.x, p3.y - wallH);
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = '#5c5144';
-          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#574a3c';
+          ctx.lineWidth = 2;
           ctx.stroke();
 
-          ctx.fillStyle = '#ebd9b7';
+          // Parede direita
+          ctx.fillStyle = '#edd5ad';
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y);
           ctx.lineTo(p1.x, p1.y);
@@ -354,46 +372,153 @@ export default function App() {
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = '#aba8a2';
+          // Rodapé nas paredes
+          ctx.strokeStyle = '#8c6d46';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(p3.x, p3.y - 4);
+          ctx.lineTo(p0.x, p0.y - 4);
+          ctx.lineTo(p1.x, p1.y - 4);
+          ctx.stroke();
+
+          // Janela decorativa na parede esquerda
+          const wA = toIso(1.2, 0, 56);
+          const wB = toIso(2.3, 0, 56);
+          const wC = toIso(2.3, 0, 26);
+          const wD = toIso(1.2, 0, 26);
+          ctx.fillStyle = '#bae6fd';
+          ctx.beginPath();
+          ctx.moveTo(wA.x, wA.y);
+          ctx.lineTo(wB.x, wB.y);
+          ctx.lineTo(wC.x, wC.y);
+          ctx.lineTo(wD.x, wD.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#78552b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Piso isométrico em ladrilhos alternados
+          for (let ix = 0; ix < gridSize; ix++) {
+            for (let iy = 0; iy < gridSize; iy++) {
+              const c0 = toIso(ix, iy);
+              const c1 = toIso(ix + 1, iy);
+              const c2 = toIso(ix + 1, iy + 1);
+              const c3 = toIso(ix, iy + 1);
+              ctx.fillStyle = (ix + iy) % 2 === 0 ? '#d8d2c7' : '#c6bfb2';
+              ctx.beginPath();
+              ctx.moveTo(c0.x, c0.y);
+              ctx.lineTo(c1.x, c1.y);
+              ctx.lineTo(c2.x, c2.y);
+              ctx.lineTo(c3.x, c3.y);
+              ctx.closePath();
+              ctx.fill();
+              ctx.strokeStyle = '#9c9282';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+
+          // Contorno externo do piso
+          ctx.strokeStyle = '#3f362c';
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y);
           ctx.lineTo(p1.x, p1.y);
           ctx.lineTo(p2.x, p2.y);
           ctx.lineTo(p3.x, p3.y);
           ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = '#4a4238';
           ctx.stroke();
 
+          // Móveis / equipamentos comprados
           UPGRADES.filter((u) => u.kind === 'shop').forEach((u, idx) => {
             const lvl = cur.levels[u.id] || 0;
             if (lvl <= 0 || u.gx === undefined || u.gy === undefined) return;
             const pos = toIso(u.gx, u.gy);
-            const bob = cur.dev.active ? Math.sin(now / 130 + idx) * 2.2 : 0;
-            ctx.fillStyle = u.color || '#3b82f6';
-            ctx.fillRect(pos.x - 15, pos.y - 20 + bob, 30, 18);
-            ctx.strokeStyle = '#2b241d';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(pos.x - 15, pos.y - 20 + bob, 30, 18);
+            const pulse = cur.dev.active ? Math.sin(now / 160 + idx) * 1.4 : 0;
+
+            // Sombra no chão
+            ctx.fillStyle = 'rgba(30, 24, 18, 0.22)';
+            ctx.beginPath();
+            ctx.ellipse(pos.x, pos.y + 2, 18, 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Base 3D do móvel
+            ctx.fillStyle = u.color || '#64748b';
+            ctx.fillRect(pos.x - 16, pos.y - 22 + pulse, 32, 18);
+            ctx.fillStyle = u.accent || '#e2e8f0';
+            ctx.fillRect(pos.x - 13, pos.y - 19 + pulse, 26, 6);
+            ctx.strokeStyle = '#2b221a';
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(pos.x - 16, pos.y - 22 + pulse, 32, 18);
+
             ctx.font = '13px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(u.icon, pos.x, pos.y - 6 + bob);
+            ctx.fillText(u.icon, pos.x, pos.y - 6 + pulse);
+
             ctx.font = 'bold 9px sans-serif';
-            ctx.fillStyle = '#1f1a15';
-            ctx.fillText(`Nv.${lvl}`, pos.x, pos.y - 23 + bob);
+            ctx.fillStyle = '#241c15';
+            ctx.fillText(`Nv.${lvl}`, pos.x, pos.y - 25 + pulse);
           });
 
-          const wx = 1.9 + Math.cos(now / 850) * 0.55;
-          const wy = 1.9 + Math.sin(now / 850) * 0.55;
-          const wp = toIso(wx, wy, Math.abs(Math.sin(now / 150)) * 2.5);
-          ctx.fillStyle = '#292524';
-          ctx.beginPath();
-          ctx.arc(wp.x, wp.y - 10, 6.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#eab386';
-          ctx.beginPath();
-          ctx.arc(wp.x, wp.y - 19, 5.5, 0, Math.PI * 2);
-          ctx.fill();
+          // Função para desenhar personagem estilizado parado (com respiro sutil)
+          const drawCharacter = (
+            gx: number,
+            gy: number,
+            shirtColor: string,
+            hairColor: string,
+            phase: number
+          ) => {
+            const pos = toIso(gx, gy);
+            const breathe = Math.sin(now / 420 + phase) * 1.1;
+
+            // Sombra
+            ctx.fillStyle = 'rgba(28, 22, 16, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(pos.x, pos.y + 2, 11, 5.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Pernas
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(pos.x - 3.5, pos.y - 9);
+            ctx.lineTo(pos.x - 3.5, pos.y);
+            ctx.moveTo(pos.x + 3.5, pos.y - 9);
+            ctx.lineTo(pos.x + 3.5, pos.y);
+            ctx.stroke();
+
+            // Tronco / avental do estúdio
+            ctx.fillStyle = shirtColor;
+            ctx.strokeStyle = '#1f1914';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(pos.x - 7, pos.y - 21 + breathe, 14, 13, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Cabeça
+            ctx.fillStyle = '#f3c69f';
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y - 27 + breathe, 6.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Cabelo
+            ctx.fillStyle = hairColor;
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y - 29 + breathe, 6.3, Math.PI, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          };
+
+          // Personagem principal parado perto da bancada
+          drawCharacter(2.05, 1.55, '#ef4444', '#292524', 0);
+
+          // Segundo personagem parado quando o estúdio ganha fãs/nível
+          if (cur.fans >= 15 || (cur.levels.coffee || 0) > 0) {
+            drawCharacter(2.65, 2.25, '#0ea5e9', '#451a03', 1.7);
+          }
         }
       }
 
@@ -403,6 +528,20 @@ export default function App() {
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
   }, []);
+
+  const handleSceneTap = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const id = tapIdRef.current++;
+    const born = performance.now();
+
+    setTapPops((prev) => [...prev.slice(-14), { id, x, y, born }]);
+    setGame((prev) => ({
+      ...prev,
+      money: prev.money + 1
+    }));
+  };
 
   const startProduction = () => {
     if (game.dev.active || game.money < prodCost) return;
@@ -461,9 +600,9 @@ export default function App() {
     setGame((prev) => ({
       ...prev,
       money: prev.money + prev.taskReward,
-      fans: prev.fans + 10,
+      fans: prev.fans + 5,
       taskTarget: prev.taskTarget + 2,
-      taskReward: Math.round(prev.taskReward * 1.6)
+      taskReward: Math.round(prev.taskReward * 1.35)
     }));
   };
 
@@ -475,9 +614,15 @@ export default function App() {
   const rankLevel = Math.floor(game.fans / 20) + 1;
 
   return (
-    <div className="w-screen h-screen overflow-hidden grid grid-cols-1 md:grid-cols-[1.42fr_1fr] bg-[#f6e7c8] text-[#2b241d]">
-      <div className="relative w-full h-[52vh] md:h-full overflow-hidden">
-        <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5">
+    <div className="w-screen h-screen overflow-hidden grid grid-cols-1 md:grid-cols-[1.42fr_1fr] bg-[#f6e7c8] text-[#2b241d] select-none">
+      <div
+        onPointerDown={handleSceneTap}
+        className="relative w-full h-[52vh] md:h-full overflow-hidden cursor-pointer"
+      >
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5"
+        >
           <div className="flex items-center gap-2 bg-[#ebe2d0]/95 border-2 border-[#8d7f6b] rounded-lg px-2.5 py-1 text-xs font-black shadow-sm">
             <span>💵</span>
             <span className="text-[#15803d]">{fmtMoney(game.money)}</span>
@@ -493,13 +638,16 @@ export default function App() {
           </div>
         </div>
 
-        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-10 w-[min(260px,50vw)] text-center">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute top-2.5 left-1/2 -translate-x-1/2 z-10 w-[min(260px,50vw)] text-center"
+        >
           <div className="bg-[#e9e4d8] border-2 border-[#3c352e] rounded-md px-2.5 py-1 leading-tight">
             <div className="text-xs font-black truncate">
               {game.dev.active ? game.dev.name.toUpperCase() : 'ESTÚDIO PRONTO'}
             </div>
             <div className="text-[10px] font-bold text-[#5c5247] truncate">
-              {game.dev.active ? STAGE_TITLES[game.dev.stage] : `${game.fans} fãs • ${game.speed}x`}
+              {game.dev.active ? STAGE_TITLES[game.dev.stage] : `${game.fans} fãs • Tap = +$1`}
             </div>
           </div>
           <div className="mt-1 h-4 bg-[#f5d0d0] border-2 border-[#3c352e] rounded relative overflow-hidden">
@@ -512,7 +660,20 @@ export default function App() {
 
         <canvas ref={canvasRef} className="w-full h-full block" />
 
-        <div className="absolute right-2 top-[16%] z-10 flex flex-col gap-1.5">
+        {tapPops.map((pop) => (
+          <div
+            key={pop.id}
+            style={{ left: `${pop.x}px`, top: `${pop.y}px` }}
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full z-20 text-xs font-black text-[#15803d] bg-[#fef08a]/95 border border-[#a16207] rounded-full px-1.5 py-0.5 shadow animate-bounce"
+          >
+            +$1
+          </div>
+        ))}
+
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute right-2 top-[16%] z-10 flex flex-col gap-1.5"
+        >
           <button
             type="button"
             onClick={() => {
@@ -562,7 +723,10 @@ export default function App() {
           </button>
         </div>
 
-        <div className="hidden sm:flex absolute left-2.5 bottom-12 z-10 flex-col gap-1.5 max-w-[230px]">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="hidden sm:flex absolute left-2.5 bottom-12 z-10 flex-col gap-1.5 max-w-[230px]"
+        >
           <button
             type="button"
             onClick={claimTask}
@@ -585,7 +749,10 @@ export default function App() {
           </div>
         </div>
 
-        <div className="absolute left-2.5 bottom-2 z-10 flex gap-2">
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute left-2.5 bottom-2 z-10 flex gap-2"
+        >
           <button
             type="button"
             onClick={() => setModalType('report')}
@@ -845,13 +1012,13 @@ export default function App() {
                     onClick={() =>
                       setGame((prev) => ({
                         ...prev,
-                        money: prev.money + 2500,
+                        money: prev.money + 500,
                         ideas: prev.ideaCap
                       }))
                     }
                     className="px-2.5 py-1.5 rounded bg-[#22c55e] text-white font-black"
                   >
-                    + $2.5K & Ideias
+                    + $500 & Ideias
                   </button>
                   <button
                     type="button"
@@ -879,5 +1046,5 @@ export default function App() {
       )}
     </div>
   );
-          }
-
+                                                               }
+                                      
