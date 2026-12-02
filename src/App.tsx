@@ -572,4 +572,312 @@ export default function App() {
           >
             <div>
               {taskReady ? '✔ Coletar: ' : 'Tarefa: '}
-              Melhorias {Math.min(game.upgradesBought, game.taskTarget)}/{game.ta
+              Melhorias {Math.min(game.upgradesBought, game.taskTarget)}/{game.taskTarget}
+            </div>
+            <div className="text-[#15803d]">Recompensa: {fmtMoney(game.taskReward)}</div>
+          </button>
+
+          <div className="bg-[#e7e5e0] border-2 border-[#4a4238] rounded-lg px-2.5 py-1 text-[11px] font-black">
+            <div>Estúdio • Nível {rankLevel}</div>
+            <div className="mt-1 h-2 bg-[#cbd5e1] border border-[#475569] rounded overflow-hidden">
+              <div className="h-full bg-[#4ade80]" style={{ width: `${((game.fans % 20) / 20) * 100}%` }} />
+            </div>
+          </div>
+        </div>
+
+        <div className="absolute left-2.5 bottom-2 z-10 flex gap-2">
+          <button
+            type="button"
+            onClick={() => setModalType('report')}
+            className="w-9 h-9 rounded-full border-2 border-[#3c352e] bg-[#e5dfd3] font-black text-sm shadow"
+            title="Última Avaliação"
+          >
+            📋
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalType('config')}
+            className="w-9 h-9 rounded-full border-2 border-[#3c352e] bg-[#e5dfd3] font-black text-sm shadow"
+            title="Velocidade & Configurações"
+          >
+            ⚙️
+          </button>
+        </div>
+      </div>
+
+      <div className="h-[48vh] md:h-full bg-[#f6e29c] border-t-2 md:border-t-0 md:border-l-2 border-[#3c352e] flex flex-col overflow-hidden">
+        <div className="bg-[#f5d36c] border-b-2 border-[#c99b2e] px-3 py-1.5 text-center">
+          <div className="text-sm font-black text-[#2b241d]">
+            {isCreateMode ? 'Criar Receita' : activeRail === 'research' ? 'Pesquisa' : 'Office'}
+          </div>
+          <div className="mt-1 grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSlot(0);
+                setActiveRail('office');
+              }}
+              className={`py-1 rounded border-2 text-[11px] font-black ${
+                !isCreateMode && activeRail === 'office'
+                  ? 'bg-[#fef08a] border-[#2b241d]'
+                  : 'bg-[#e6be58] border-[#b58922] text-[#3b2d12]'
+              }`}
+            >
+              Estúdio
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSlot(1);
+                setActiveRail('research');
+              }}
+              className={`py-1 rounded border-2 text-[11px] font-black ${
+                !isCreateMode && activeRail === 'research'
+                  ? 'bg-[#fef08a] border-[#2b241d]'
+                  : 'bg-[#e6be58] border-[#b58922] text-[#3b2d12]'
+              }`}
+            >
+              Pesquisa
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSlot(2);
+                setActiveRail('create');
+              }}
+              className={`py-1 rounded border-2 text-[11px] font-black ${
+                isCreateMode
+                  ? 'bg-[#fef08a] border-[#2b241d]'
+                  : 'bg-[#e6be58] border-[#b58922] text-[#3b2d12]'
+              }`}
+            >
+              ⚡ Criar
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-2">
+          {isCreateMode ? (
+            <div className="bg-[#fef08a] border-2 border-[#ca8a04] rounded-lg p-2.5 text-xs font-extrabold space-y-2">
+              <div className="flex justify-between items-center">
+                <span>NOVO PRODUTO</span>
+                <span className="text-[#15803d]">Custo: {fmtMoney(prodCost)}</span>
+              </div>
+
+              <input
+                type="text"
+                value={prodName}
+                onChange={(e) => setProdName(e.target.value)}
+                placeholder="Nome do produto (opcional)"
+                maxLength={22}
+                className="w-full px-2 py-1 rounded border border-[#a16207] bg-white text-xs font-bold"
+              />
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <select
+                  value={game.dev.flavor}
+                  onChange={(e) => setGame((prev) => ({ ...prev, dev: { ...prev.dev, flavor: e.target.value } }))}
+                  className="px-2 py-1 rounded border border-[#a16207] bg-white text-xs font-bold"
+                >
+                  {availFlavors.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={game.dev.format}
+                  onChange={(e) => setGame((prev) => ({ ...prev, dev: { ...prev.dev, format: e.target.value } }))}
+                  className="px-2 py-1 rounded border border-[#a16207] bg-white text-xs font-bold"
+                >
+                  {availFormats.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="bg-[#fde68a] border border-[#d99b26] rounded p-2 space-y-1">
+                <div className="text-[11px] text-[#92400e]">{STAGE_TITLES[game.dev.stage]}</div>
+                {[0, 1, 2].map((offset) => {
+                  const idx = game.dev.stage * 3 + offset;
+                  const val = game.dev.sliders[idx] ?? 50;
+                  return (
+                    <div key={idx} className="flex items-center gap-2 text-[11px]">
+                      <span className="w-20 truncate">{SLIDER_LABELS[idx]}</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={val}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          setGame((prev) => {
+                            const nextSliders = [...prev.dev.sliders];
+                            nextSliders[idx] = v;
+                            return { ...prev, dev: { ...prev.dev, sliders: nextSliders } };
+                          });
+                        }}
+                        className="flex-1"
+                      />
+                      <span className="w-8 text-right">{val}%</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={game.dev.active || game.money < prodCost}
+                  onClick={startProduction}
+                  className="flex-1 py-2 rounded-lg border-2 border-[#15803d] bg-[#22c55e] text-white font-black text-xs shadow disabled:bg-[#9ca3af] disabled:border-[#6b7280]"
+                >
+                  {game.dev.active ? `PRODUZINDO ${pct}%` : '▶ PRODUZIR'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!game.dev.active}
+                  onClick={boostProduction}
+                  className="px-3 py-2 rounded-lg border-2 border-[#b45309] bg-[#f59e0b] text-[#1c1917] font-black text-xs shadow disabled:opacity-45"
+                >
+                  ⚡ +12%
+                </button>
+              </div>
+            </div>
+          ) : (
+            drawerItems.map((u) => {
+              const cur = game.levels[u.id] || 0;
+              const maxed = cur >= u.max;
+              const cost = Math.round(u.base * Math.pow(u.rate, cur));
+              const canAfford = u.kind === 'res' ? game.ideas >= cost : game.money >= cost;
+              const barPct = Math.round((cur / u.max) * 100);
+
+              return (
+                <div
+                  key={u.id}
+                  className="bg-[#fde68a] border-2 border-[#d99b26] rounded-lg px-2 py-1.5 grid grid-cols-[46px_1fr_auto] gap-2 items-center shadow-sm"
+                >
+                  <div className="w-[46px] h-[46px] bg-[#fffbeb] border border-[#c2881b] rounded-md flex flex-col items-center justify-center">
+                    <span className="text-lg leading-none">{u.icon}</span>
+                    <span className="text-[8px] text-[#d97706] leading-none mt-0.5">{u.stars}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-black truncate">{u.name}</div>
+                    <div className="text-[10px] font-extrabold text-[#0f766e] truncate">{u.eff}</div>
+                    <div className="mt-1 h-2.5 bg-[#d6c39a] border border-[#8a7346] rounded overflow-hidden relative">
+                      <div className="h-full bg-[#facc15]" style={{ width: `${barPct}%` }} />
+                      <span className="absolute inset-0 flex items-center justify-center text-[8px] font-black text-[#1f1a15]">
+                        {cur}/{u.max}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={maxed || !canAfford}
+                    onClick={() => buyUpgrade(u)}
+                    className="bg-[#22c55e] border-2 border-[#15803d] rounded-lg text-white font-black text-xs px-2.5 py-2 min-w-[78px] shadow disabled:bg-[#9ca3af] disabled:border-[#6b7280]"
+                  >
+                    {maxed ? 'MAX' : u.kind === 'res' ? `${cost} 💡` : fmtMoney(cost)}
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {modalType && (
+        <div
+          onClick={() => setModalType(null)}
+          className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#fffdf9] border-2 border-[#3c352e] rounded-xl max-w-sm w-full p-3.5 text-xs space-y-2"
+          >
+            {modalType === 'report' ? (
+              game.lastReport ? (
+                <>
+                  <div className="flex justify-between items-center font-black text-sm">
+                    <span>{game.lastReport.name}</span>
+                    <span className="bg-[#2b241d] text-[#fde047] px-2 py-0.5 rounded">
+                      ★ {game.lastReport.avg.toFixed(1)}
+                    </span>
+                  </div>
+                  <div className="text-[#5c5247] font-bold">{game.lastReport.desc}</div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {game.lastReport.notes.map((n, i) => (
+                      <div key={CRITICS[i]} className="bg-[#f5ebd8] border border-[#cbb694] rounded px-2 py-1 font-bold">
+                        {CRITICS[i]}: <strong>{n.toFixed(1)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="font-black text-[#15803d]">
+                    Receita: {fmtMoney(game.lastReport.rev)} • +{game.lastReport.fansGain} fãs • +{game.lastReport.ideasGain} 💡
+                  </div>
+                  <div className="text-[#5c5247]">{game.lastReport.note}</div>
+                </>
+              ) : (
+                <div className="font-bold">Nenhum produto lançado ainda. Crie seu primeiro na aba Criar!</div>
+              )
+            ) : (
+              <>
+                <div className="font-black text-sm">Velocidade & Teste</div>
+                <div className="flex gap-1.5">
+                  {[1, 2, 4].map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => setGame((prev) => ({ ...prev, speed: sp }))}
+                      className={`px-3 py-1 rounded border font-black ${
+                        game.speed === sp ? 'bg-[#f59e0b] border-[#b45309]' : 'bg-[#f5ebd8] border-[#cbb694]'
+                      }`}
+                    >
+                      {sp}x
+                    </button>
+                  ))}
+                </div>
+                <div className="pt-1 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setGame((prev) => ({
+                        ...prev,
+                        money: prev.money + 2500,
+                        ideas: prev.ideaCap
+                      }))
+                    }
+                    className="px-2.5 py-1.5 rounded bg-[#22c55e] text-white font-black"
+                  >
+                    + $2.5K & Ideias
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const reset = createInitialState();
+                      persist(reset);
+                      setGame(reset);
+                    }}
+                    className="px-2.5 py-1.5 rounded bg-[#ef4444] text-white font-black"
+                  >
+                    Resetar Save
+                  </button>
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setModalType(null)}
+              className="w-full py-1.5 rounded bg-[#e5dfd3] border border-[#3c352e] font-black"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+          }
+
